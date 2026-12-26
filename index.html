@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Friendship Test 💙</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#2447d8; --card:#fff; --ink:#14204f; --soft:#e8edff; --pop:#ffd84d; }
+  * { box-sizing:border-box; margin:0; }
+  body { min-height:100vh; display:grid; place-items:center; padding:20px;
+         background:var(--bg); color:var(--ink); font-family:'Baloo 2',system-ui,sans-serif; }
+  main { width:100%; max-width:440px; background:var(--card); border-radius:24px;
+         padding:28px 22px; box-shadow:8px 8px 0 var(--ink); }
+  h1 { font-size:2rem; line-height:1.1; margin-bottom:12px; }
+  button { display:block; width:100%; margin-top:12px; padding:13px; font:500 1.1rem 'Baloo 2',system-ui,sans-serif;
+           color:var(--ink); background:var(--soft); border:2px solid var(--ink); border-radius:14px; cursor:pointer; }
+  button:hover, button:focus-visible { background:var(--pop); }
+  #reaction { font-size:2rem; line-height:1.2; font-weight:800; text-align:center; }
+  #reaction:not(:empty) { padding:40px 0; }
+  canvas { width:100%; border-radius:14px; }
+  [hidden] { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <section id="welcome">
+    <h1>Hey! I have some questions for you... 💙</h1>
+    <p>First, who are you?</p>
+    <div id="names"></div>
+  </section>
+
+  <section id="quiz" hidden>
+    <p id="progress"></p>
+    <h1 id="question"></h1>
+    <div id="answers"></div>
+    <p id="reaction" aria-live="polite"></p>
+    <button id="next" hidden>Next</button>
+  </section>
+
+  <section id="report" hidden>
+    <canvas id="card" width="1080"></canvas>
+    <button id="share">Share report</button>
+    <button id="download">Download report</button>
+    <button id="again">Take it again</button>
+  </section>
+</main>
+
+<script>
+const NAMES = ["Reyhaan", "Nehan", "Aasim", "Eshan"];
+
+// reactions: shown when that name is picked.
+// self: shown instead when the player picks themselves ("Me").
+const ADMIT = "At least you admitted it 💀";
+const ADMIT_ALL = { Reyhaan: ADMIT, Nehan: ADMIT, Aasim: ADMIT, Eshan: ADMIT };
+const questions = [
+  { text: "Who is more annoying?",
+    reactions: { Reyhaan: "Hell Nah", Nehan: "Kinda True", Aasim: "Nah", Eshan: "True" },
+    self: ADMIT_ALL },
+  { text: "Who is the DUMBEST?",
+    reactions: {
+      Reyhaan: "You are dumb, not me",
+      Nehan: "Yeah but his game knowledge",
+      Eshan: "Yeah, But his flow is close to mine but at least I'm not dumb",
+      Aasim: "True, but his JJK Ball knowledge" },
+    self: ADMIT_ALL },
+
+  { text: "Who would you trust with a secret?", hideSelf: true,
+    reactions: { Reyhaan: "Best idea ever", Eshan: "He probably won't tell anyone", Nehan: "He can't tell anyone cus how much he forgets in a day", Aasim: "Shadin's gonna know it by lunch" } },
+  { text: "Who rages the most while gaming?",
+    reactions: { Reyhaan: "Hell nah, you have delusions", Eshan: "Yes he, and it's because of his skill issue", Nehan: "Yes, but only in JJS", Aasim: "No, never seen him rage" },
+    self: Object.fromEntries(NAMES.map(n => [n, "At least you are honest"])) },
+  { text: "Who replies after 3 business days?",
+    reactions: { Reyhaan: "No, I'm early, I reply fast", Eshan: "Yeah, he never replies", Nehan: "Truth is truth", Aasim: "Never had his number with me" },
+    self: Object.fromEntries(NAMES.map(n => [n, "Yes you do"])) },
+  { text: "Who gets caught first in a zombie apocalypse?",
+    reactions: { Reyhaan: "Nope, I'm fast", Eshan: "Yes, cus he's probably trying to find his trousers", Nehan: "Yes, cus he probably tries finding a gun like in a game", Aasim: "He's slow af" },
+    self: {
+      Reyhaan: "Nope, I'm fast",
+      Eshan: "Yes, cus you're probably trying to find your trousers",
+      Nehan: "Yes, cus you probably try finding a gun like in a game",
+      Aasim: "You're slow af" } },
+  { text: "Who is your favourite person? 👀",
+    reactions: { Reyhaan: "Great choice", Eshan: "Bad choice", Nehan: "Bad choice", Aasim: "Bad choice" },
+    self: Object.fromEntries(NAMES.map(n => [n, "Bragging"])) }
+];
+
+const $ = id => document.getElementById(id);
+let player, index, picks;
+
+function show(id) {
+  ["welcome", "quiz", "report"].forEach(s => $(s).hidden = s !== id);
+}
+
+function makeButton(label, onClick) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.onclick = () => onClick(b);
+  return b;
+}
+
+NAMES.forEach(name => $("names").append(makeButton(name, () => {
+  player = name; index = 0; picks = [];
+  show("quiz");
+  ask();
+})));
+
+function ask() {
+  const q = questions[index];
+  $("progress").textContent = `Question ${index + 1} of ${questions.length}`;
+  $("question").textContent = q.text;
+  $("reaction").textContent = "";
+  $("progress").hidden = $("question").hidden = $("answers").hidden = false;
+  $("next").hidden = true;
+  $("next").textContent = index === questions.length - 1 ? "See my report" : "Next";
+  $("answers").replaceChildren(...NAMES.filter(name => !(q.hideSelf && name === player)).map(name =>
+    makeButton(name === player ? "Me" : name, () => {
+      picks.push(name);
+      // The reaction takes over the whole card.
+      $("progress").hidden = $("question").hidden = $("answers").hidden = true;
+      const own = name === player && q.self && q.self[name];
+      $("reaction").textContent = own || q.reactions[name] || "Interesting choice... 👀";
+      $("next").hidden = false;
+    })
+  ));
+}
+
+$("next").onclick = () => {
+  index++;
+  if (index < questions.length) return ask();
+  show("report");
+  drawReport();
+};
+
+function title(selfPicks) {
+  if (selfPicks === 0) return "Professional Friend Blamer 🫵";
+  if (selfPicks <= 2) return "Suspiciously Fair Judge ⚖️";
+  return "Main Character Syndrome 👑";
+}
+
+// Splits long text into lines; returns the y position after the last one.
+function wrap(ctx, text, y, lineHeight) {
+  let line = "";
+  for (const word of text.split(" ")) {
+    if (line && ctx.measureText(line + " " + word).width > 940) {
+      ctx.fillText(line, 70, y);
+      y += lineHeight;
+      line = word;
+    } else line = line ? line + " " + word : word;
+  }
+  ctx.fillText(line, 70, y);
+  return y + lineHeight;
+}
+
+async function drawReport() {
+  await document.fonts.ready;
+  const canvas = $("card");
+  canvas.height = 420 + questions.length * 160;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#14204f";
+  ctx.font = "800 64px 'Baloo 2', sans-serif";
+  ctx.fillText("The Friendship Test 💙", 70, 120);
+  ctx.font = "500 44px 'Baloo 2', sans-serif";
+  ctx.fillText(`${player}'s report`, 70, 200);
+  ctx.fillStyle = "#2447d8";
+  ctx.font = "800 52px 'Baloo 2', sans-serif";
+  let y = wrap(ctx, title(picks.filter(p => p === player).length), 290, 64) + 50;
+
+  questions.forEach((q, i) => {
+    ctx.fillStyle = "#14204f";
+    ctx.font = "500 36px 'Baloo 2', sans-serif";
+    y = wrap(ctx, q.text, y, 46);
+    ctx.fillStyle = "#2447d8";
+    ctx.font = "800 46px 'Baloo 2', sans-serif";
+    // The report gets sent to others, so it shows real names, not "Me".
+    y = wrap(ctx, picks[i], y + 8, 56) + 30;
+  });
+}
+
+function download() {
+  const a = document.createElement("a");
+  a.href = $("card").toDataURL("image/png");
+  a.download = `friendship-report-${player}.png`;
+  a.click();
+}
+$("download").onclick = download;
+
+$("share").onclick = () => $("card").toBlob(async blob => {
+  const file = new File([blob], "friendship-report.png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); } catch (e) { /* share cancelled */ }
+  } else download();
+});
+
+$("again").onclick = () => show("welcome");
+</script>
+</body>
+</html>
