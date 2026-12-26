@@ -99,7 +99,7 @@ function makeButton(label, onClick) {
   return b;
 }
 
-NAMES.forEach(name => $("names").append(makeButton(name, () => {
+NAMES.filter(name => name !== "Reyhaan").forEach(name => $("names").append(makeButton(name, () => {
   player = name; index = 0; picks = [];
   show("quiz");
   ask();
